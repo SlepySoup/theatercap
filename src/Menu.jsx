@@ -18,7 +18,10 @@ export function Heading({ eyebrow, title }) {
 export default function Menu({ onSelect, wide }) {
   return (
     <main className="page">
-      <Heading eyebrow="Live theater captions" title="TheaterCap" />
+      <div className="flex items-start justify-between gap-3">
+        <Heading eyebrow="Live theater captions" title="TheaterCap" />
+        <p className="eyebrow shrink-0">Version {__VERSION__}</p>
+      </div>
       {isIOSHomeScreen && <SafariNotice />}
 
       <div className={`grid flex-1 auto-rows-fr gap-3 lg:gap-4 ${wide ? 'grid-cols-2' : ''}`}>
