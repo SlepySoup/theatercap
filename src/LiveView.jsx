@@ -24,6 +24,8 @@ const CALM = ['starting', 'listening']
 export default function LiveView({ settings }) {
   const [attempt, setAttempt] = useState(0)
   const { status, lines, interim, heard } = useSpeech(attempt)
+  // Restarting a working iPhone session can leave it deaf, so there the button only appears when something is wrong.
+  const hideReconnect = isIOS && CALM.includes(status)
 
   return (
     <main className="flex h-full flex-col">
@@ -32,7 +34,7 @@ export default function LiveView({ settings }) {
           <h1 className="eyebrow">Live captions</h1>
           <p className={`text-sm ${CALM.includes(status) ? 'text-soft' : 'text-(--cap)'}`}>{STATUS_TEXT[status]}</p>
         </div>
-        <button className="btn shrink-0" onClick={() => setAttempt((n) => n + 1)}>
+        <button className={`btn shrink-0 ${hideReconnect ? 'invisible' : ''}`} onClick={() => setAttempt((n) => n + 1)}>
           Reconnect
         </button>
       </header>
