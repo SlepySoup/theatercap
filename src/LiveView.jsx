@@ -5,6 +5,7 @@ import { useSpeech } from './useSpeech.js'
 const STATUS_TEXT = {
   starting: 'Starting microphone…',
   listening: 'Listening',
+  deaf: 'iPhone may have stopped hearing. If people are talking, close TheaterCap fully and open it again.',
   reconnecting: 'Reconnecting…',
   offline: 'No connection to the speech service. Retrying…',
   'mic-blocked': `Microphone is blocked. Allow it for this site in ${isIOS ? 'Settings > Apps > Safari > Microphone' : 'the browser’s site settings'}, then tap Reconnect.`,

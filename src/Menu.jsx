@@ -1,5 +1,5 @@
 import Icon from './icons.jsx'
-import { isAndroid, isIOSHomeScreen } from './platform.js'
+import { isAndroid, isIOS, isIOSHomeScreen } from './platform.js'
 
 const CARDS = [
   { id: 'captions', name: 'Start captions', about: 'Turns the speech your phone hears into live captions.' },
@@ -44,6 +44,12 @@ export default function Menu({ onSelect, wide }) {
               ? 'Turn media volume to zero. Android can chime each time listening restarts.'
               : 'Switch your phone to silent.'}
           </li>
+          {isIOS && (
+            <li>
+              Close TheaterCap fully, then open it fresh right before the film. Keep it on screen: locking the phone or
+              switching apps can stop captions.
+            </li>
+          )}
           <li>Captions need an internet connection. Your browser may send microphone audio to its speech service.</li>
         </ul>
       </section>

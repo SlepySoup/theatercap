@@ -26,5 +26,24 @@ export function appendLines(lines, texts, sessionId) {
   return [...lines, ...texts.map((text, i) => ({ id: `${sessionId}-${i}`, text }))].slice(-MAX_LINES)
 }
 
-// A quiet scene looks the same as a frozen recognizer, so a long silence also counts; restarting then is harmless.
-export const isStalled = (silentMs, stopping) => silentMs > (stopping ? 2500 : 10000)
+const words = (s) => plain(s).split(/\s+/).filter(Boolean)
+
+// True when the words in progress vanished and a different sentence took their place.
+// Corrections reuse most of the same words; a new sentence is shorter at first, or shares none of them.
+export function wasReset(before, after) {
+  const old = words(before)
+  const now = words(after)
+  if (!now.length) return old.length > 1
+  const kept = now.filter((word) => old.includes(word)).length
+  return (now.length < old.length && kept < now.length / 2) || (old.length > 3 && kept === 0)
+}
+
+// iOS can grow one unfinished sentence for an hour. Dropping old words in big steps keeps the lines from jumping.
+export function tail(text) {
+  const cut = (Math.floor(text.length / 400) - 1) * 400
+  return cut > 0 ? text.slice(text.indexOf(' ', cut) + 1) : text
+}
+
+// How long silence may last before the session counts as frozen. A quiet scene looks the same, and on iOS
+// a restart can leave the phone deaf, so a session that has been working there gets much longer.
+export const stallLimit = (isIOS, working) => (isIOS && working ? 60000 : 10000)

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { appendLines, isStalled, readResults } from './captions.js'
+import { appendLines, readResults, stallLimit, tail, wasReset } from './captions.js'
 import { isAndroid, isIOS } from './platform.js'
 
 const FATAL = {
@@ -8,6 +8,9 @@ const FATAL = {
   'audio-capture': 'no-mic',
   'language-not-supported': 'language',
 }
+
+// Lasts as long as the page, because iOS 27's deafness after a first session does too.
+let everHeard = false
 
 // Changing `attempt` restarts recognition from scratch (the Reconnect button).
 export function useSpeech(attempt) {
@@ -27,14 +30,15 @@ export function useSpeech(attempt) {
 
     let rec = null
     let restartTimer
-    let pauseTimer
     let quickEnds = 0
+    let startedAt = 0
     let stopped = false
     let started = false
-    let stopping = false
+    let hearing = false
+    let deafRuns = 0
+    let skip = 0
     let gaveUp = false
     let blocks = 0
-    let everHeard = false
     let lastSign = 0
     let current = { finals: [], interim: '' }
 
@@ -51,9 +55,9 @@ export function useSpeech(attempt) {
       clearTimeout(restartTimer)
       if (stopped || document.hidden) return
       session.current += 1
-      let startedAt = Date.now()
-      lastSign = startedAt
-      stopping = false
+      startedAt = lastSign = Date.now()
+      hearing = false
+      skip = 0
       gaveUp = false
       const own = new Recognition()
       rec = own
@@ -66,27 +70,28 @@ export function useSpeech(attempt) {
         if (rec !== own) return
         startedAt = lastSign = Date.now()
         started = true
-        setStatus('listening')
+        setStatus(deafRuns ? 'deaf' : 'listening')
       }
       own.onresult = (event) => {
         if (rec !== own) return
         lastSign = Date.now()
-        started = everHeard = true
-        blocks = 0
-        current = readResults(event.results, isAndroid)
+        started = hearing = everHeard = true
+        blocks = deafRuns = 0
+        const next = readResults(event.results, isAndroid)
+        next.finals = next.finals.slice(skip)
+        // iOS can drop a sentence and begin the next without ever marking it final, so keep the old one.
+        if (isIOS && next.finals.length === current.finals.length && wasReset(current.interim, next.interim)) {
+          skip += current.finals.length
+          commit()
+          session.current += 1
+          next.finals = []
+        }
+        next.interim = tail(next.interim)
+        current = next
         setLines(appendLines(saved.current, current.finals, session.current))
         setInterim(current.interim)
         setHeard(true)
         setStatus('listening')
-        // iOS can hold one ever-growing interim result; stopping at a pause makes it finish the sentence.
-        clearTimeout(pauseTimer)
-        if (isIOS && current.interim) {
-          pauseTimer = setTimeout(() => {
-            stopping = true
-            lastSign = Date.now()
-            own.stop()
-          }, 1500)
-        }
       }
       own.onerror = (event) => {
         if (rec !== own) return
@@ -101,13 +106,12 @@ export function useSpeech(attempt) {
       }
       own.onend = () => {
         if (rec !== own) return
-        clearTimeout(pauseTimer)
         commit()
         rec = null
         if (gaveUp || stopped) return
         quickEnds = Date.now() - startedAt < 1000 ? quickEnds + 1 : 0
         if (quickEnds > 1) setStatus((s) => (s === 'offline' ? s : 'reconnecting'))
-        restartTimer = setTimeout(start, Math.min(200 * 2 ** quickEnds, 5000))
+        restart(Math.min(200 * 2 ** quickEnds, 5000))
       }
 
       try {
@@ -119,9 +123,14 @@ export function useSpeech(attempt) {
       }
     }
 
+    // iOS 27 often hears nothing after a restart (webkit.org/b/321436). A longer wait sometimes helps.
+    function restart(delay) {
+      if (isIOS && !hearing && everHeard && Date.now() - startedAt > 5000) deafRuns += 1
+      restartTimer = setTimeout(start, deafRuns ? Math.max(delay, 4000) : delay)
+    }
+
     function halt() {
       clearTimeout(restartTimer)
-      clearTimeout(pauseTimer)
       const old = rec
       rec = null
       commit()
@@ -136,9 +145,9 @@ export function useSpeech(attempt) {
     // Phones can stop recognizing without sending an error or end event, so replace a silent session.
     // Waits for the first start, because the permission prompt may still be open.
     const watchdog = setInterval(() => {
-      if (!rec || !started || gaveUp || !isStalled(Date.now() - lastSign, stopping)) return
+      if (!rec || !started || gaveUp || Date.now() - lastSign < stallLimit(isIOS, hearing || !everHeard)) return
       halt()
-      restartTimer = setTimeout(start, 300)
+      restart(300)
     }, 1000)
 
     setStatus('starting')
