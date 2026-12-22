@@ -25,3 +25,6 @@ export function readResults(results, isAndroid) {
 export function appendLines(lines, texts, sessionId) {
   return [...lines, ...texts.map((text, i) => ({ id: `${sessionId}-${i}`, text }))].slice(-MAX_LINES)
 }
+
+// A quiet scene looks the same as a frozen recognizer, so a long silence also counts; restarting then is harmless.
+export const isStalled = (silentMs, stopping) => silentMs > (stopping ? 2500 : 10000)
