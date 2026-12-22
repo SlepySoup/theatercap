@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { MAX_LINES, appendLines, readResults } from '../src/captions.js'
+import { MAX_LINES, appendLines, isStalled, readResults } from '../src/captions.js'
 
 const result = (transcript, isFinal) => Object.assign([{ transcript }], { isFinal })
 
@@ -25,4 +25,10 @@ test('caption history stays short', () => {
   const lines = appendLines([], Array.from({ length: 20 }, (_, i) => `line ${i}`), 1)
   assert.equal(lines.length, MAX_LINES)
   assert.equal(lines.at(-1).text, 'line 19')
+})
+
+test('a frozen recognizer is noticed, sooner when it was asked to stop', () => {
+  assert.equal(isStalled(5000, false), false)
+  assert.equal(isStalled(10001, false), true)
+  assert.equal(isStalled(2501, true), true)
 })
