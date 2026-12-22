@@ -15,7 +15,12 @@ export function Heading({ eyebrow, title }) {
   )
 }
 
-export default function Menu({ onSelect, wide }) {
+const RUNNING = {
+  name: 'Back to captions',
+  about: 'The microphone stays on while you are here. Close the app to turn it off.',
+}
+
+export default function Menu({ onSelect, wide, started }) {
   return (
     <main className="page">
       <div className="flex items-start justify-between gap-3">
@@ -25,7 +30,7 @@ export default function Menu({ onSelect, wide }) {
       {isIOSHomeScreen && <SafariNotice />}
 
       <div className={`grid flex-1 auto-rows-fr gap-3 lg:gap-4 ${wide ? 'grid-cols-2' : ''}`}>
-        {CARDS.map(({ id, name, about }) => (
+        {CARDS.map((card) => (started && card.id === 'captions' ? { ...card, ...RUNNING } : card)).map(({ id, name, about }) => (
           <button key={id} className="glass mode-card" onClick={() => onSelect(id)}>
             <Icon name={id} size={34} />
             <span>

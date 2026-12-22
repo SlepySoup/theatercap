@@ -21,9 +21,10 @@ function useLandscapeScreen() {
 export default function App() {
   const [settings, change] = useSettings()
   const [live, setLive] = useState(false)
+  const [started, setStarted] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const landscapeScreen = useLandscapeScreen()
-  const awake = useWakeLock(settings.keepAwake && live, settings.backupAwake)
+  const awake = useWakeLock(settings.keepAwake && started, settings.backupAwake)
 
   // With the phone's rotation lock on, the page itself is turned a quarter instead.
   const sideways = settings.sideways && !landscapeScreen
@@ -32,6 +33,7 @@ export default function App() {
   function select(id) {
     setSettingsOpen(id === 'settings')
     if (id !== 'settings') setLive(id === 'captions')
+    if (id === 'captions') setStarted(true)
   }
 
   return (
@@ -42,13 +44,18 @@ export default function App() {
       >
         <Rail active={settingsOpen ? 'settings' : live ? 'captions' : 'home'} onSelect={select} wide={wide} />
         <div className="relative min-h-0 min-w-0 flex-1">
-          {live && <LiveView settings={settings} />}
-          {!live && !settingsOpen && <Menu onSelect={select} wide={wide} />}
+          {/* Stays running behind the menu: an iPhone often hears nothing if listening stops and starts again. */}
+          {started && (
+            <div className="h-full" hidden={!live}>
+              <LiveView settings={settings} />
+            </div>
+          )}
+          {!live && !settingsOpen && <Menu onSelect={select} wide={wide} started={started} />}
           {settingsOpen && (
             <Settings
               settings={settings}
               change={change}
-              awake={live ? awake : 'idle'}
+              awake={started ? awake : 'idle'}
               onClose={() => setSettingsOpen(false)}
             />
           )}
