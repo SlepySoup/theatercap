@@ -27,5 +27,7 @@ const securityPolicy = {
 export default defineConfig({
   // Relative base: works at https://<username>.github.io/<any-repo-name>/ with nothing to edit.
   base: './',
+  // GitHub counts every publish, so the version shown in the app goes up by itself.
+  define: { __VERSION__: JSON.stringify(process.env.GITHUB_RUN_NUMBER ?? 'test') },
   plugins: [react(), tailwindcss(), securityPolicy],
 })
