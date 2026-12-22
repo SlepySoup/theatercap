@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { MAX_LINES, appendLines, isStalled, readResults } from '../src/captions.js'
+import { MAX_LINES, appendLines, readResults, stallLimit, tail, wasReset } from '../src/captions.js'
 
 const result = (transcript, isFinal) => Object.assign([{ transcript }], { isFinal })
 
@@ -27,8 +27,24 @@ test('caption history stays short', () => {
   assert.equal(lines.at(-1).text, 'line 19')
 })
 
-test('a frozen recognizer is noticed, sooner when it was asked to stop', () => {
-  assert.equal(isStalled(5000, false), false)
-  assert.equal(isStalled(10001, false), true)
-  assert.equal(isStalled(2501, true), true)
+test('a sentence iOS drops is told apart from one it is still correcting', () => {
+  assert.equal(wasReset('we have to leave before dawn', 'who is'), true)
+  assert.equal(wasReset('we have to leave before dawn', 'who is standing over there now then'), true)
+  assert.equal(wasReset('get out', 'now'), true)
+  assert.equal(wasReset('we have to leave before dawn', ''), true)
+  assert.equal(wasReset('we have to leave before dawn', 'We have to leave before dark'), false)
+  assert.equal(wasReset('we have to leave before dawn', 'We have'), false)
+})
+
+test('an endless sentence is trimmed at a word and only now and then', () => {
+  const words = 'word '.repeat(300).trim()
+  assert.ok(tail(words).length >= 400 && tail(words).length <= 800)
+  assert.ok(tail(words).startsWith('word '))
+  assert.equal(tail('short one'), 'short one')
+})
+
+test('a working iPhone session is not restarted during a quiet scene', () => {
+  assert.equal(stallLimit(true, true), 60000)
+  assert.equal(stallLimit(true, false), 10000)
+  assert.equal(stallLimit(false, true), 10000)
 })
